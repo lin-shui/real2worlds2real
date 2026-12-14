@@ -83,6 +83,10 @@ A 28-second film with music, combining recorded PhysX dynamics with Blender Cycl
 
 [Code and reproduction](examples/titanic/README.md) · [Download the film with music](https://github.com/user-attachments/assets/218690b9-adc9-46f0-992f-e9bffdcf8bd0) · [Scene assets](https://github.com/real2worlds2real/real2worlds2real/releases/tag/titanic-v31)
 
+### Naiwa
+
+[Play with Naiwa in 3D](https://real2worlds2real.github.io/naiwa/). Tap its belly to make it laugh, or drag a cheek and let go to watch it spring back.
+
 ## Public interfaces
 
 | Component | Python package | Command |
