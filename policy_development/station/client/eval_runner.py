@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from program_runtime import ProgramEnv, hold_action  # noqa: E402
+from program_runtime import ProgramEnv, hold_action, hold_rule, joint_key  # noqa: E402
 from station import Station  # noqa: E402
 
 
@@ -39,8 +39,10 @@ def write_artifacts(root, rid, rec, src, trace, keyframes, result, error):
         for row in trace:
             fh.write(json.dumps(row) + "\n")
     if keyframes:
-        np.savez_compressed(d / "media" / "keyframes.npz", step=np.asarray([k[0] for k in keyframes]), cloud=np.stack([k[1] for k in keyframes]),
-                            labels=np.stack([k[2] for k in keyframes]))
+        arrays = {"step": np.asarray([step for step, _ in keyframes], np.int64)}
+        for name in sorted({name for _, frame in keyframes for name in frame}):
+            arrays[name] = np.stack([frame[name] for _, frame in keyframes])
+        np.savez_compressed(d / "media" / "keyframes.npz", **arrays)
 
 
 def main():
@@ -53,6 +55,11 @@ def main():
     for b0 in range(0, len(ids), N):
         batch = ids[b0:b0 + N]
         obs = st.reset_partition(part, batch)
+        declared_images = info.get("image_keys")
+        if declared_images:
+            image_keys = [key for key in declared_images if key in obs]
+        else:
+            image_keys = sorted(k for k in obs if k == "rgb" or k.startswith("rgb_"))
         progs = []
         if is_prog:
             src = Path(path).read_text()
@@ -77,16 +84,28 @@ def main():
                     if live[e]:
                         k = int(obs["step"][e])
                         row = {"step": k}
-                        for key in info.get("proprio") or ("q29", "palm_pos", "palm_quat"):      # the station's proprioception keys
-                            row[key] = [round(float(v), 5) for v in np.atleast_1d(obs[key][e])]
+                        proprio = info.get("proprio")
+                        if proprio is None:
+                            state_key = joint_key(info, obs)
+                            proprio = [key for key in (state_key, "palm_pos", "palm_quat") if key]
+                        for key in proprio:                             # the station's proprioception keys
+                            if key in obs:
+                                row[key] = [round(float(v), 5) for v in np.atleast_1d(obs[key][e])]
                         if "tactile_n" in obs:
                             row["tactile_n"] = [round(float(v), 3) for v in obs["tactile_n"][e]]
                         if "obs" in obs:                            # state-vector stations (e.g. nut): the observation vector of this step
                             row["obs"] = [round(float(v), 5) for v in obs["obs"][e]]
-                        row["target" if ("obs" not in obs and "q29" in obs) else "action"] = [round(float(v), 5) for v in acts[e]]
+                        row["target" if hold_rule(info) == "measured_joints" else "action"] = [round(float(v), 5) for v in acts[e]]
                         traces[e].append(row)
-                        if k % KEY_EVERY == 0 and "cloud" in obs:
-                            keys[e].append((k, obs["cloud"][e].copy(), obs["labels"][e].copy()))
+                        if k % KEY_EVERY == 0:
+                            frame = {}
+                            if "cloud" in obs and "labels" in obs:
+                                frame["cloud"] = obs["cloud"][e].copy()
+                                frame["labels"] = obs["labels"][e].copy()
+                            for key in image_keys:
+                                frame[key] = obs[key][e].copy()
+                            if frame:
+                                keys[e].append((k, frame))
             obs, ended, all_done = st.step(acts)
             for rec in ended:
                 rows.append({**rec, "id": batch[rec["env"]]}); live[rec["env"]] = False

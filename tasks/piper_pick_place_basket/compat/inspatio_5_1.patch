@@ -1,0 +1,290 @@
+--- a/src/r2s2r/collect/acceptance/probe.py
++++ b/src/r2s2r/collect/acceptance/probe.py
+@@ -59,8 +59,8 @@
+     from scipy.spatial.transform import Rotation
+ 
+     pose = np.eye(4)
+-    pose[:3, 3] = position.torch[0].cpu().numpy()
+-    pose[:3, :3] = Rotation.from_quat(quaternion.torch[0].cpu().numpy()).as_matrix()
++    pose[:3, 3] = position[0].cpu().numpy()
++    pose[:3, :3] = Rotation.from_quat(quaternion[0].cpu().numpy()).as_matrix()
+     if not np.isfinite(pose).all():
+         raise ValueError("non-finite camera world pose")
+     return pose
+--- a/src/r2s2r/collect/pipeline/render.py
++++ b/src/r2s2r/collect/pipeline/render.py
+@@ -54,18 +54,18 @@
+         device = self.env.device
+         q = torch.as_tensor(joint_pos, dtype=torch.float32, device=device)
+         for index, (arm, ids) in enumerate(zip(self.arms, self.joint_ids, strict=False)):
+-            arm.write_joint_position_to_sim_index(
++            arm.write_joint_position_to_sim(
+                 position=q[None, index * 8 : index * 8 + 8], joint_ids=ids
+             )
+-            arm.write_joint_velocity_to_sim_index(
++            arm.write_joint_velocity_to_sim(
+                 velocity=torch.zeros(1, 8, device=device), joint_ids=ids
+             )
+         for index, item in enumerate(self.objects):
+             pose = torch.as_tensor(
+                 object_pose[index : index + 1], dtype=torch.float32, device=device
+             )
+-            item.write_root_pose_to_sim_index(root_pose=pose)
+-            item.write_root_velocity_to_sim_index(root_velocity=torch.zeros(1, 6, device=device))
++            item.write_root_pose_to_sim(root_pose=pose)
++            item.write_root_velocity_to_sim(root_velocity=torch.zeros(1, 6, device=device))
+         self.env.sim.forward()
+ 
+     def readback_error(self, joint_pos: np.ndarray, object_pose: np.ndarray) -> float:
+@@ -73,7 +73,7 @@
+         errors = [np.abs(robot_state.full_joint_pos(self.env) - joint_pos).max()]
+         for index, item in enumerate(self.objects):
+             errors.append(
+-                np.abs(item.data.root_link_pose_w.torch[0].cpu().numpy() - object_pose[index]).max()
++                np.abs(item.data.root_link_pose_w[0].cpu().numpy() - object_pose[index]).max()
+             )
+         return float(max(errors))
+ 
+--- a/src/r2s2r/collect/pipeline/sim_context.py
++++ b/src/r2s2r/collect/pipeline/sim_context.py
+@@ -133,7 +133,7 @@
+         env = self.env
+         self._rows["replay_joint_pos"].append(robot_state.full_joint_pos(env))
+         poses = [
+-            env.scene[entity].data.root_link_pose_w.torch[0].cpu().numpy().astype(float)
++            env.scene[entity].data.root_link_pose_w[0].cpu().numpy().astype(float)
+             for entity in env.cfg.rigid_entities()
+         ]
+         self._rows["replay_object_pose"].append(np.stack(poses) if poses else np.zeros((0, 7)))
+--- a/src/r2s2r/simulators/isaac/assets/robots/piper_dual/mdp/actions.py
++++ b/src/r2s2r/simulators/isaac/assets/robots/piper_dual/mdp/actions.py
+@@ -78,7 +78,7 @@
+         for index, (arm, joint_ids) in enumerate(zip(self._arms, self._joint_ids, strict=False)):
+             chunk = self._command[:, index * 7 : index * 7 + 7]
+             half = chunk[:, 6:7] / 2
+-            arm.set_joint_position_target_index(
++            arm.set_joint_position_target(
+                 target=torch.cat([chunk[:, :6], half, -half], dim=1), joint_ids=joint_ids
+             )
+         self._physics_step += 1
+--- a/src/r2s2r/simulators/isaac/assets/robots/piper_dual/mdp/state.py
++++ b/src/r2s2r/simulators/isaac/assets/robots/piper_dual/mdp/state.py
+@@ -32,7 +32,7 @@
+     parts = []
+     for entity in ARM_ENTITIES:
+         arm = env.scene[entity]
+-        values = getattr(arm.data, field).torch
++        values = getattr(arm.data, field)
+         arm_ids, _ = arm.find_joints(list(ARM_JOINTS), preserve_order=True)
+         grip_ids, _ = arm.find_joints(list(GRIPPER_JOINTS), preserve_order=True)
+         parts += [values[:, arm_ids], values[:, grip_ids[0:1]] - values[:, grip_ids[1:2]]]
+@@ -46,7 +46,7 @@
+     for entity in ARM_ENTITIES:
+         arm = env.scene[entity]
+         ids, _ = arm.find_joints([*ARM_JOINTS, *GRIPPER_JOINTS], preserve_order=True)
+-        parts.append(arm.data.joint_pos.torch[env_index, ids].cpu().numpy().astype(float))
++        parts.append(arm.data.joint_pos[env_index, ids].cpu().numpy().astype(float))
+     return np.concatenate(parts)
+ 
+ 
+@@ -54,8 +54,9 @@
+     """Measured TCP (JawTipMidpoint) pose."""
+     arm = env.scene[f"{side}_arm"]
+     body = arm.body_names.index(INFO["tcp"]["link"])
+-    pose = arm.data.body_link_pose_w.torch[env_index, body].cpu().numpy().astype(float)
++    pose = arm.data.body_link_pose_w[env_index, body].cpu().numpy().astype(float)
+     pose[:3] -= env.scene.env_origins[env_index].cpu().numpy()
++    pose[3:7] = pose[[4, 5, 6, 3]]  # Lab 2.x WXYZ -> XYZW for pose_matrix
+     matrix = pose_matrix(pose)
+     matrix[:3, 3] += matrix[:3, :3] @ np.asarray(INFO["tcp"]["offset_m"])
+     return matrix
+@@ -63,5 +64,5 @@
+ 
+ def finger_contact_n(env, side: str, env_index: int = 0) -> np.ndarray:
+     """Net contact force magnitude (N) on each of the arm's two fingers."""
+-    forces = env.scene[f"{side}_fingers"].data.net_forces_w.torch[env_index]
++    forces = env.scene[f"{side}_fingers"].data.net_forces_w[env_index]
+     return forces.norm(dim=-1).cpu().numpy().astype(float)
+--- a/src/r2s2r/simulators/isaac/assets/robots/piper_dual/robot_cfg.py
++++ b/src/r2s2r/simulators/isaac/assets/robots/piper_dual/robot_cfg.py
+@@ -89,7 +89,7 @@
+         spawn=None,
+         init_state=ArticulationCfg.InitialStateCfg(
+             pos=pose[:3],
+-            rot=pose[3:],
++            rot=(pose[6], pose[3], pose[4], pose[5]),  # Lab 2.x WXYZ
+             joint_pos={
+                 "joint[1-6]": 0.0,
+                 "gripper_joint1": half,
+@@ -105,7 +105,7 @@
+                 joint_names_expr=["gripper_joint[12]"],
+                 stiffness=None,
+                 damping=None,
+-                joint_velocity_limit=GRIPPER_FINGER_MAX_VELOCITY_M_S,
++                velocity_limit_sim=GRIPPER_FINGER_MAX_VELOCITY_M_S,
+             ),
+         },
+     )
+--- a/src/r2s2r/simulators/isaac/base_cfg.py
++++ b/src/r2s2r/simulators/isaac/base_cfg.py
+@@ -33,7 +33,7 @@
+         spawn=UsdFileCfg(usd_path=str(asset.usd)),
+         init_state=RigidObjectCfg.InitialStateCfg(
+             pos=tuple(float(v) for v in matrix[:3, 3]),
+-            rot=tuple(float(v) for v in Rotation.from_matrix(matrix[:3, :3]).as_quat()),  # XYZW
++            rot=(lambda q: (float(q[3]), float(q[0]), float(q[1]), float(q[2])))(Rotation.from_matrix(matrix[:3, :3]).as_quat()),  # Lab 2.x WXYZ
+         ),
+     )
+ 
+--- a/src/r2s2r/simulators/isaac/common/mdp/events/physics.py
++++ b/src/r2s2r/simulators/isaac/common/mdp/events/physics.py
+@@ -80,10 +80,6 @@
+ 
+     def __init__(self, cfg, env):
+         super().__init__(cfg, env)
+-        if env.sim.physics_manager.__name__ != "PhysxManager":
+-            raise RuntimeError(
+-                "ContactRandomization is only verified on the Isaac Sim PhysX backend"
+-            )
+         term = cfg.params["term"]
+         if getattr(env.cfg.events, term, None) is None:
+             raise ValueError(
+@@ -100,7 +96,7 @@
+             )
+         self.asset = env.scene[cfg.params["asset_cfg"].name]
+         # (environments, shapes, 3): static friction, dynamic friction, restitution.
+-        self._authored = wp.to_torch(self.asset.root_view.get_material_properties()).clone()
++        self._authored = self.asset.root_physx_view.get_material_properties().clone()
+ 
+     def __call__(self, env, env_ids, asset_cfg, friction_scale, restitution_range, term):
+         if env_ids is None or isinstance(env_ids, slice):
+@@ -123,6 +119,4 @@
+                 )
+                 rows.append({"friction_scale": scale, "restitution": restitution})
+             report(env, term, rows)
+-        self.asset.root_view.set_material_properties(
+-            wp.from_torch(materials, dtype=wp.float32), wp.from_torch(ids, dtype=wp.int32)
+-        )
++        self.asset.root_physx_view.set_material_properties(materials, ids)
+--- a/src/r2s2r/simulators/isaac/common/mdp/events/placement.py
++++ b/src/r2s2r/simulators/isaac/common/mdp/events/placement.py
+@@ -72,11 +72,12 @@
+     import torch
+     from scipy.spatial.transform import Rotation
+ 
+-    quat = Rotation.from_euler("z", yaw_deg, degrees=True).as_quat()  # Isaac Lab 3 uses XYZW
++    q = Rotation.from_euler("z", yaw_deg, degrees=True).as_quat()  # XYZW
++    quat = [q[3], q[0], q[1], q[2]]  # Lab 2.x WXYZ
+     ids = torch.tensor([env_index], device=env.device)
+     pose = torch.tensor([[*position, *quat]], device=env.device, dtype=torch.float32)
+     pose[:, :3] += env.scene.env_origins[env_index]
+-    env.scene[entity].write_root_pose_to_sim_index(root_pose=pose, env_ids=ids)
+-    env.scene[entity].write_root_velocity_to_sim_index(
++    env.scene[entity].write_root_pose_to_sim(root_pose=pose, env_ids=ids)
++    env.scene[entity].write_root_velocity_to_sim(
+         root_velocity=torch.zeros((1, 6), device=env.device), env_ids=ids
+     )
+--- a/src/r2s2r/simulators/isaac/common/mdp/state.py
++++ b/src/r2s2r/simulators/isaac/common/mdp/state.py
+@@ -20,20 +20,21 @@
+ def object_pose(env, entity: str, env_index: int = 0) -> np.ndarray:
+     """World pose of the rigid-body root frame (relative to this env's origin), 4x4. Always read
+     from the simulation, since both objects and containers can be bumped."""
+-    pose = env.scene[entity].data.root_link_pose_w.torch[env_index].cpu().numpy().astype(float)
++    pose = env.scene[entity].data.root_link_pose_w[env_index].cpu().numpy().astype(float)
+     pose[:3] -= env.scene.env_origins[env_index].cpu().numpy()
++    pose[3:7] = pose[[4, 5, 6, 3]]  # Lab 2.x WXYZ -> XYZW for pose_matrix
+     return pose_matrix(pose)
+ 
+ 
+ def object_com(env, entity: str, env_index: int = 0) -> np.ndarray:
+     position = (
+-        env.scene[entity].data.root_com_pose_w.torch[env_index, :3].cpu().numpy().astype(float)
++        env.scene[entity].data.root_com_pose_w[env_index, :3].cpu().numpy().astype(float)
+     )
+     return position - env.scene.env_origins[env_index].cpu().numpy()
+ 
+ 
+ def object_speed(env, entity: str, env_index: int = 0) -> float:
+-    return float(env.scene[entity].data.root_com_vel_w.torch[env_index, :3].norm())
++    return float(env.scene[entity].data.root_com_vel_w[env_index, :3].norm())
+ 
+ 
+ def material_summary(materials) -> dict:
+@@ -62,10 +63,10 @@
+     shape of the object (see material_summary)."""
+     import warp as wp
+ 
+-    view = env.scene[entity].root_view
+-    materials = wp.to_torch(view.get_material_properties())[env_index].reshape(-1, 3).cpu().numpy()
++    view = env.scene[entity].root_physx_view
++    materials = view.get_material_properties()[env_index].reshape(-1, 3).cpu().numpy()
+     return {
+-        "mass_kg": float(wp.to_torch(view.get_masses())[env_index].reshape(-1)[0]),
+-        "com_m": wp.to_torch(view.get_coms())[env_index].reshape(-1)[:3].cpu().numpy().tolist(),
++        "mass_kg": float(view.get_masses()[env_index].reshape(-1)[0]),
++        "com_m": view.get_coms()[env_index].reshape(-1)[:3].cpu().numpy().tolist(),
+         **material_summary(materials),
+     }
+--- a/src/r2s2r/tasks/pick_place_basket/mdp/layout.py
++++ b/src/r2s2r/tasks/pick_place_basket/mdp/layout.py
+@@ -343,12 +343,13 @@
+     its velocities."""
+     import torch
+ 
+-    quat = Rotation.from_matrix(rot).as_quat()  # Isaac Lab 3 uses XYZW
++    q = Rotation.from_matrix(rot).as_quat()  # XYZW
++    quat = [q[3], q[0], q[1], q[2]]  # Lab 2.x WXYZ
+     ids = torch.tensor([env_index], device=env.device)
+     pose = torch.tensor([[*position, *quat]], device=env.device, dtype=torch.float32)
+     pose[:, :3] += env.scene.env_origins[env_index]
+-    env.scene[entity].write_root_pose_to_sim_index(root_pose=pose, env_ids=ids)
+-    env.scene[entity].write_root_velocity_to_sim_index(
++    env.scene[entity].write_root_pose_to_sim(root_pose=pose, env_ids=ids)
++    env.scene[entity].write_root_velocity_to_sim(
+         root_velocity=torch.zeros((1, 6), device=env.device), env_ids=ids
+     )
+ 
+--- a/src/r2s2r/tasks/pick_place_basket/task_cfg.py
++++ b/src/r2s2r/tasks/pick_place_basket/task_cfg.py
+@@ -17,8 +17,8 @@
+ the real robot; some drink bottles are not full). Layout sampling uses one region in the station frame.
+ """
+ 
+-from isaaclab.envs.mdp import randomize_rigid_body_com
+-from isaaclab.managers import EventTermCfg
++from isaaclab.envs.mdp import randomize_rigid_body_com as _randomize_com_func
++from isaaclab.managers import EventTermCfg, ManagerTermBase
+ from isaaclab.utils import configclass
+ 
+ from r2s2r.simulators.isaac.assets.mounting import scene_with_robot
+@@ -43,7 +43,7 @@
+ BOTTLES_AND_CANS = _skus(*range(2, 20), 22, 26)
+ 
+ 
+-class TargetCenterOfMass(randomize_rigid_body_com):
++class TargetCenterOfMass(ManagerTermBase):
+     """Lying bottles/cans use the nominal CoM; upright bottles/cans and other products keep the
+     task's randomization range."""
+ 
+@@ -54,7 +54,19 @@
+             face = rest_faces(sku)[placement[0]["rest_face"]]
+             if abs(face[2, 2]) < 1e-6:  # bottle's own z axis is level after rest-face rotation
+                 com_range = dict.fromkeys("xyz", (0.0, 0.0))
+-        super().__call__(env, env_ids, com_range, asset_cfg)
++        # Isaac Sim 5.1 / Lab 2.x: RigidObject.get_coms() is (N, 7), not (N, bodies, 7).
++        import torch
++        from isaaclab.utils import math as math_utils
++        asset = env.scene[asset_cfg.name]
++        ids = torch.arange(env.scene.num_envs, device="cpu") if env_ids is None else env_ids.cpu()
++        ranges = torch.tensor([com_range.get(key, (0.0, 0.0)) for key in ("x", "y", "z")], device="cpu")
++        samples = math_utils.sample_uniform(ranges[:, 0], ranges[:, 1], (len(ids), 3), device="cpu")
++        coms = asset.root_physx_view.get_coms().clone()
++        if coms.ndim == 2:
++            coms[ids, :3] += samples
++        else:
++            coms[ids, :, :3] += samples.unsqueeze(1)
++        asset.root_physx_view.set_coms(coms, ids)
+ 
+ 
+ @configclass

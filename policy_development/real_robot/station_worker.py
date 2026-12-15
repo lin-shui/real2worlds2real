@@ -94,13 +94,16 @@ class Worker:
             self.tick0 = tick
         obs, info = self.observer.observe(dict(req, step=tick - self.tick0))
         out = dict(info=info)
+        adim = int(self.info.get('action_dim', 29))
+        state_key = self.info.get('joint_key') or ('q29' if 'q29' in obs else None)
+        measured = (np.asarray(obs[state_key][0], float) if state_key is not None and state_key in obs
+                    else np.zeros(adim, float))
         if req.get('warmup'):                 # the deployer's warm-up before the countdown: build the observation, do not step the deliverable
             self.tick0 = None
-            out['target29'] = obs['q29'][0].astype(float); info['policy_status'] = 'warmup'; info['ms'] = (time.perf_counter() - t0) * 1e3
+            out['target29'] = measured; info['policy_status'] = 'warmup'; info['ms'] = (time.perf_counter() - t0) * 1e3
             return out
         if req.get('act'):
-            adim = int(self.info.get('action_dim', 29))
-            q29 = obs['q29'][0].astype(float)
+            q29 = measured
             if self.kind == 'policy':
                 tgt = np.asarray(self.policy.act(obs), float).reshape(-1, adim)[0]; status = 'ok'
             else:

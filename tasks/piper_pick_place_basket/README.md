@@ -1,0 +1,84 @@
+# PiPER pick-and-place task (InSpatio-R2S2R vertical slice)
+
+Task-local integration of InSpatio-R2S2R's PiPER `pick_place_basket` task into the Real2Worlds2Real station protocol,
+on **Isaac Sim 5.1 / Isaac Lab 2.3**.  The upstream task targets Isaac Sim 6.2 / Isaac Lab 3.0; the adaptations live
+under `compat/` and are applied to the operator's pinned InSpatio checkout, never to this repository's trunk code.
+
+## Contents
+
+| Path | Purpose |
+|---|---|
+| `task.md` | task description, provenance, scope and open items |
+| `station_api.md` | observed arrays, actions, `info()` facts, starts and judge semantics |
+| `task.example.json` | task spec (`astra_station_task_v1`) example; replace the `<...>` placeholders |
+| `station_backend_piper.py` | station backend mapping the InSpatio task env onto the trunk backend contract |
+| `piper_task_cfg.py` | task-local config selecting the public object packages in the staged workcell |
+| `compat/apply_inspatio_5_1.py` | applies (idempotently) the 5.1 patch to a pinned InSpatio checkout |
+| `compat/inspatio_5_1.patch` | the 5.1 compatibility patch |
+| `compat/prepare_workcell_5_1.py` | standardizes camera prim transform ops in the **derived** workcell copy |
+| `data/` | site data pointer; the InSpatio dataset import is still pending |
+
+## Setup on an Isaac Sim 5.1 host
+
+1. Check out InSpatio-R2S2R at `1ff29e54c933f2ad3694410fbdd7e030be2dc695`.
+2. Apply the compatibility patch:
+   ```bash
+   python tasks/piper_pick_place_basket/compat/apply_inspatio_5_1.py --inspatio-root "$INSPATIO_ROOT" --check
+   python tasks/piper_pick_place_basket/compat/apply_inspatio_5_1.py --inspatio-root "$INSPATIO_ROOT"
+   ```
+3. Fetch the public objects and stage the workcell with InSpatio's own tools (run in an environment that has `pxr`):
+   ```bash
+   cd "$INSPATIO_ROOT"
+   PYTHONPATH="$INSPATIO_ROOT/src" python -m r2s2r.cli assets fetch --source ms --ids obj_000001 ... --root "$DATA_ROOT"
+   PYTHONPATH="$INSPATIO_ROOT/src" python tools/collect/stage_paper_objects.py \
+       --station stations/piper_dual --root "$DATA_ROOT" --subset ids --ids obj_000001 ... \
+       --out "$PIPER_ASSET_ROOT"
+   ```
+4. Prepare the derived workcell cameras (run with the Isaac Sim 5.1 launcher; required by Lab 2.3's Camera sensor):
+   ```bash
+   isaaclab.sh -p tasks/piper_pick_place_basket/compat/prepare_workcell_5_1.py \
+       --headless --asset-root "$PIPER_ASSET_ROOT"
+   ```
+5. Create sealed partitions for the station (site protocol) and copy `task.example.json` to `task.json`, replacing
+   `<INSPATIO_ROOT>`, `<PIPER_ASSET_ROOT>` and the SKU choice.  Start the station with the site's normal launcher.
+
+The backend reads `INSPATIO_ROOT` and `R2S2R_ASSET_ROOT` from the station `env` or from the corresponding
+`--piper-*` arguments.
+
+## Interface in one line
+
+20 Hz, 14-D absolute dual-PiPER joint targets; observations `state` (14-D qpos) + `cam_high`, `cam_left_wrist`,
+`cam_right_wrist` (480x640 RGB); interface name `piper_dual_qpos_20hz_h30`; hold = measured joints; hidden judge is the
+InSpatio task's evaluation check.  See [station_api.md](station_api.md).
+
+## What was verified
+
+On `spark` (aarch64, NVIDIA GB10, Isaac Sim 5.1.0, Isaac Lab 2.3 extension, torch 2.9):
+
+- Task env build, reset, stepping, `eval_success()` call and the three-camera render under 5.1 (compatibility spike).
+- A positive judge case: placing the object on the basket floor and settling made `eval_success()` return
+  `success=True` (standalone env test; not a policy rollout).
+- End-to-end station smoke through the trunk station server and client: `info()` fields, `reset_partition` with a
+  sealed seed, reset and step, observation shapes (`state` `(1,14)`, three cameras `(1,480,640,3)` uint8), timeout
+  outcomes, training reset with automatic `after_train_episodes`, and an `eval_runner.py` hold-policy run with
+  artifacts (the smoke used a 5-step limit override so it finished quickly).
+
+The formal parity/acceptance checks are still open: positive-case judge parity against upstream 6.2, dynamics and
+camera pixel parity, the InSpatio dataset import, policy runtime/package (`pi05`), and real-robot preparation.
+
+## Tests
+
+Engine-independent contract tests (no GPU, no Isaac Sim):
+
+```bash
+python -m unittest discover -s tasks/piper_pick_place_basket/tests -v
+python -m unittest discover -s policy_development/tests -v
+```
+
+The Isaac Sim 5.1 env/judge and station-server smoke tests were run on the simulator host as described above; they are
+not part of the local CPU test suite.
+
+## License / attribution
+
+InSpatio-R2S2R is Apache-2.0.  This directory carries adapters and a compatibility patch for it, not a copy of the
+branch; keep InSpatio's `LICENSE` and `NOTICE` with any distribution that includes that code.

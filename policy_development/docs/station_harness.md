@@ -42,11 +42,18 @@ Nothing in this repository names a task. A task supplies, in the task directory'
 - the backend (`station_backends/<kind>.py`) and, for real-robot work, its real chain (`real/<task>/`).
 
 Interfaces (`policy_io.interface`): `cloud_q29` (labelled cloud, q29, palm pose, tactile; 29 absolute joint targets; hold =
-measured joints) and `state_vector` (an observation vector with a named layout; delta actions; hold = zeros). The station
-also states them at run time (`info["interface"]`, `info["hold"]`, `info["kinematics"]`); the evaluation runner, the
-rollouts and the real worker take the hold rule and the program contract from there (`station/client/program_runtime.py`).
+measured joints) and `state_vector` (an observation vector with a named layout; delta actions; hold = zeros).  A
+branch-specific contract keeps its owner's interface name and field semantics; the task adapter maps it into the station
+transport.  The station also states the transport facts at run time (`info["interface"]`, `info["hold"]`,
+`info["kinematics"]`, and interface extras); the evaluation runner, the rollouts and the real worker take the hold rule
+and the program contract from there (`station/client/program_runtime.py`).  See [extending.md](extending.md) for the
+branch protocol rule and the supported interface extras (for example a measured joint-state key or camera key list).
 
 ## Methods (tools)
+
+Method directories come from the site's `tools_dir`, optional `extra_tools_dirs` and `extension_dirs` manifests
+(`astra_station_extension_v1`); tool `interfaces` entries may be names or glob patterns (for example `piper_*`).  See
+[extending.md](extending.md).
 
 | Tool | Family | Interfaces | What it does |
 |---|---|---|---|

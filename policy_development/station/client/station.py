@@ -11,6 +11,8 @@ obs is a dict of arrays with a leading env axis.  Cloud stations (interface clou
     cloud (N, P, 3) float16 metres, labels (N, P) uint8, q29 (N, 29), palm_pos (N, 3), palm_quat (N, 4) wxyz,
     tactile_n (N, k) pad force magnitudes, step (N,) steps since the episode start, active (N,) bool
 State-vector stations (e.g. nut): obs (N, D) plus q29, palm_pos, palm_quat, step, active; info["observation_layout"] names D.
+Branch-specific interfaces (see policy_development/docs/extending.md) carry their own observation keys and info() fields
+over this same transport; they keep the branch's interface name and field semantics.
 ended is a list of {"env", "id", "success", "term", "steps"} for episodes that finished on this step.  In training mode an env
 that finished starts its next episode immediately (its observation in this reply already belongs to the new episode).
 """

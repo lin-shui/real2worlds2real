@@ -1,0 +1,31 @@
+{
+ "schema": "astra_station_tool_v1",
+ "id": "example_method",
+ "family": "example_family",
+ "description": "Example method adapter: replace with the branch's executable method.",
+ "arguments": {
+  "type": "object",
+  "properties": {},
+  "additionalProperties": false
+ },
+ "adapter": {
+  "argv": [
+   "/usr/bin/python3",
+   "{repo}/policy_development/tools/your_adapter.py",
+   "--binding",
+   "{binding}",
+   "--request",
+   "{request}",
+   "--result",
+   "{result}"
+  ],
+  "timeout_seconds": 3600
+ },
+ "interfaces": [
+  "example_branch_interface"
+ ],
+ "pin_files": [
+  "{repo}/third_party/example_branch/engine.py"
+ ],
+ "status": "ready"
+}

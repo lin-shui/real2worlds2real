@@ -1,0 +1,41 @@
+{
+  "schema": "astra_station_task_v1",
+  "task_id": "piper_pick_place_basket",
+  "station_task": "piper_pick_place_basket",
+  "text": "Pick up the object and place it in the basket.",
+  "doc": "task.md",
+  "station_doc": "station_api.md",
+  "data": "data",
+  "policy_io": {
+    "observation": "14-D joint positions (state) and three 480x640 RGB cameras: cam_high, cam_left_wrist, cam_right_wrist",
+    "action_dim": 14,
+    "control_hz": 20,
+    "max_steps": 1200,
+    "interface": "piper_dual_qpos_20hz_h30",
+    "action": "14 absolute joint targets at 20 Hz; 30-step policy chunks",
+    "hold": "measured_joints",
+    "joint_key": "state",
+    "image_keys": ["cam_high", "cam_left_wrist", "cam_right_wrist"],
+    "deliverables": ["policy", "program"]
+  },
+  "tags": {
+    "scene": "workcell_sh",
+    "objects": ["obj_000001", "obj_000002", "obj_000003", "obj_000004", "obj_000005", "obj_000006"],
+    "phases": ["pick", "place"],
+    "robot": "agilex_piper"
+  },
+  "labels": {},
+  "real_constraints": [],
+  "station": {
+    "partition_kind": "piper_pick_place",
+    "backend": "station_backend_piper.py:PiperStation",
+    "runtime": "isaac",
+    "num_envs": 1,
+    "need_mb": 12000,
+    "env": {
+      "INSPATIO_ROOT": "<INSPATIO_ROOT>",
+      "R2S2R_ASSET_ROOT": "<PIPER_ASSET_ROOT>"
+    },
+    "args": ["--piper-sku", "obj_000001", "--piper-visual-mode", "clean"]
+  }
+}

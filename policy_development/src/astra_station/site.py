@@ -32,6 +32,8 @@ SITE_SCHEMA = {
         "worker_python": {"type": "string"},
         "venv": {"type": "string"}, "lerobot_src": {"type": "string"}, "uv_python": {"type": "string"},
         "tasks_dir": {"type": "string"}, "tools_dir": {"type": "string"}, "library_dir": {"type": "string"},
+        "extra_tools_dirs": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "extension_dirs": {"type": "array", "items": {"type": "string"}, "minItems": 1},
         "tool_code": {"type": "array", "items": {"type": "string"}},
         "compute": {"type": "object"},
         "decision": {"type": "object"},
@@ -59,6 +61,7 @@ class Site:
         self.workspaces = _abs(self.cfg["workspaces_root"], REPO)
         self.tasks_dir = _abs(self.cfg["tasks_dir"], REPO)
         self.tools_dir = _abs(self.cfg["tools_dir"], REPO)
+        self.tool_dirs = [self.tools_dir] + [_abs(p, REPO) for p in self.cfg.get("extra_tools_dirs") or []]
         self.library_dir = _abs(self.cfg["library_dir"], REPO)
         self.worker_python = self.cfg["worker_python"]
         self.sha256 = digest(self.cfg)

@@ -37,6 +37,10 @@ it follows this protocol and nothing else, so it lives with the twin. It runs in
 Both examples expose privileged simulator state (object poses) as the observation. That is enough to develop and compare
 methods in simulation; it is not an observation a real robot has.
 
+A factory may observe other keys (for example images or another joint dimension) when its task uses a branch-specific
+interface; the branch keeps its own identifier and field semantics and the task adapter maps them into this station
+transport.  See `policy_development/docs/extending.md`.
+
 ## What each route gives the factory
 
 **Scene pipeline.** The session states the metre, the support and where the robot stood (`photo_robot.base` in the

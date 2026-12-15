@@ -3,7 +3,10 @@
 Used for evaluation on training starts and for recording demonstrations from any candidate (program or policy).  Every
 finished episode counts against the campaign's training-episode budget (the station enforces it).  Recorded episodes use
 the real demonstrations' format (cloud, labels, q29, target = the executed target after the station's arm / hand limits),
-so real and simulated data mix without conversion.
+so real and simulated data mix without conversion; branch-defined observation interfaces record their observation keys
+instead (camera frames declared by `info["image_keys"]` when present, the measured joint state at the station's joint
+key, palm_pos, palm_quat, tactile_n, target = the executed target under the station's step limits: the 7 + 22 limits on
+legacy q29 stations, `info["joint_step_limit_rad"]` when given).
 
     python rollout_runner.py <deliverable> <out.json> [--program] [--episodes N] [--record DIR [--success-only] [--n-success K]]
                              [--real-cost JSON]
@@ -24,7 +27,7 @@ import numpy as np
 sys.path.insert(0, "/station")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from diagnostics import Tracker, aggregate  # noqa: E402
-from program_runtime import ProgramEnv, hold_action  # noqa: E402
+from program_runtime import ProgramEnv, hold_action, hold_rule, joint_key  # noqa: E402
 from station import Station  # noqa: E402
 
 HSTEP_DEFAULT = 0.05              # hand-target rate limit per step (rad) when the station does not state its own
@@ -135,9 +138,15 @@ def account(p):
 for e in range(N):
     start(e)
 track = [Tracker(labels) for _ in range(N)]
-cmd_hand = obs["q29"][:, 7:].astype(np.float64).copy() if "q29" in obs and obs["q29"].shape[1] == 29 else None
-GENERIC = [k for k in obs if k not in ("active", "step") and not k.startswith("priv")] if cmd_hand is None else None   # non-q29 stations: record the observation as is
-buf = [dict(cloud=[], labels=[], q29=[], target=[]) if cmd_hand is not None else {} for _ in range(N)]
+ADIM = int(info.get("action_dim", 29))
+STATE_KEY = joint_key(info, obs)
+JOINT = hold_rule(info) == "measured_joints" and STATE_KEY is not None and STATE_KEY in obs   # absolute joint targets
+CLOUD = "cloud" in obs and "labels" in obs                                            # point-cloud dataset format
+LEGACY_JOINT = JOINT and STATE_KEY == "q29" and ADIM == 29 and "joint_step_limit_rad" not in info   # 7 arm + 22 hand limits
+JOINT_STEP = info.get("joint_step_limit_rad")                           # optional scalar or per-joint step bound (rad)
+cmd_hand = obs[STATE_KEY][:, 7:].astype(np.float64).copy() if LEGACY_JOINT else None
+REC_OBS = [k for k in obs if k not in ("active", "step") and not k.startswith("priv")]  # other stations: record the observation as is
+buf = [{} for _ in range(N)]
 rows, n_rec, t0 = [], 0, time.time()
 
 
@@ -155,22 +164,37 @@ while not done():
             acts[e] = progs[e].next_action(hold[e])
     else:
         acts = np.asarray(pol.act(obs), np.float32)
-    if rec_dir is not None and cmd_hand is not None:
-        q = obs["q29"].astype(np.float64)
-        ex = acts.astype(np.float64).copy()
-        ex[:, :7] = np.clip(ex[:, :7], q[:, :7] - ARM, q[:, :7] + ARM)
-        cmd_hand = cmd_hand + np.clip(ex[:, 7:] - cmd_hand, -HSTEP, HSTEP)
-        ex[:, 7:] = cmd_hand
-        for e in range(N):
-            b = buf[e]
-            b["cloud"].append(np.asarray(obs["cloud"][e], np.float16)); b["labels"].append(np.asarray(obs["labels"][e], np.uint8))
-            b["q29"].append(q[e].astype(np.float32)); b["target"].append(ex[e].astype(np.float32))
-    if rec_dir is not None and cmd_hand is None:
-        for e in range(N):
-            b = buf[e]
-            for k in GENERIC:
-                b.setdefault(k, []).append(np.asarray(obs[k][e]))
-            b.setdefault("action", []).append(acts[e].astype(np.float32))
+    if rec_dir is not None:
+        if JOINT:
+            q = obs[STATE_KEY].astype(np.float64)
+            ex = acts.astype(np.float64).copy()
+            if LEGACY_JOINT:
+                ex[:, :7] = np.clip(ex[:, :7], q[:, :7] - ARM, q[:, :7] + ARM)
+                cmd_hand = cmd_hand + np.clip(ex[:, 7:] - cmd_hand, -HSTEP, HSTEP)
+                ex[:, 7:] = cmd_hand
+            elif JOINT_STEP is not None:
+                lim = np.asarray(JOINT_STEP, np.float64)
+                if lim.ndim == 0:
+                    lim = np.full(ADIM, float(lim))
+                if lim.shape != (ADIM,):
+                    raise SystemExit(f"joint_step_limit_rad has shape {lim.shape}, expected ({ADIM},)")
+                ex = np.clip(ex, q - lim, q + lim)
+            for e in range(N):
+                b = buf[e]
+                if CLOUD:
+                    b.setdefault("cloud", []).append(np.asarray(obs["cloud"][e], np.float16))
+                    b.setdefault("labels", []).append(np.asarray(obs["labels"][e], np.uint8))
+                    b.setdefault(STATE_KEY, []).append(q[e].astype(np.float32))
+                else:
+                    for k in REC_OBS:
+                        b.setdefault(k, []).append(np.asarray(obs[k][e]))
+                b.setdefault("target", []).append(ex[e].astype(np.float32))
+        else:
+            for e in range(N):
+                b = buf[e]
+                for k in REC_OBS:
+                    b.setdefault(k, []).append(np.asarray(obs[k][e]))
+                b.setdefault("action", []).append(acts[e].astype(np.float32))
     for e in range(N):
         track[e].add(view(obs, e))
     obs, ended, _ = st.step(acts)
@@ -185,17 +209,13 @@ while not done():
         rows.append(row)
         if rec_dir is not None and (r["success"] or not a.success_only) and not (a.n_success and n_rec >= a.n_success):
             b = buf[e]
-            if cmd_hand is None:
-                np.savez_compressed(rec_dir / f"ep_{n_rec:05d}.npz", success=bool(r["success"]), term=r["term"],
-                                    **{k: np.stack(v) for k, v in b.items() if len(v)})
-            else:
-                np.savez_compressed(rec_dir / f"ep_{n_rec:05d}.npz", cloud=np.stack(b["cloud"]), labels=np.stack(b["labels"]),
-                                    q29=np.stack(b["q29"]), target=np.stack(b["target"]), success=bool(r["success"]), term=r["term"])
+            np.savez_compressed(rec_dir / f"ep_{n_rec:05d}.npz", success=bool(r["success"]), term=r["term"],
+                                **{k: np.stack(v) for k, v in b.items() if len(v)})
             n_rec += 1
-        buf[e] = dict(cloud=[], labels=[], q29=[], target=[]) if cmd_hand is not None else {}
+        buf[e] = {}
         track[e] = Tracker(labels)
-        if cmd_hand is not None:
-            cmd_hand[e] = obs["q29"][e, 7:]
+        if LEGACY_JOINT:
+            cmd_hand[e] = obs[STATE_KEY][e, 7:]
         start(e)
         fresh.add(e)
     if a.program:

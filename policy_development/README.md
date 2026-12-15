@@ -50,3 +50,4 @@ spec there. Site facts (hosts, paths) live in `policy_development/configs/statio
 | `state_vector` | `obs` vector (`info["observation_layout"]`), q29, palm pose | `action_dim` deltas in [-1, 1] | zeros | no |
 
 Tool manifests list the interfaces they support (`policy_development/configs/station/tools/*.json`), so an agent only sees applicable methods.
+[Extending the trunk](docs/extending.md) describes how to add a policy interface, method tool, dataset format, policy runtime or external branch through the existing seams (including `extra_tools_dirs`, `extension_dirs`, `pin_files` and receipt `format`/`metadata`).

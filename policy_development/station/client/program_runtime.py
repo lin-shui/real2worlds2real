@@ -31,14 +31,36 @@ def has_kinematics(info: dict) -> bool:
     return int(info.get("action_dim", 29)) == 29
 
 
+def hold_rule(info: dict) -> str:
+    """`info["hold"]` names the rule; stations that predate it imply it by the action size."""
+    return info.get("hold") or ("measured_joints" if int(info.get("action_dim", 29)) == 29 else "zero")
+
+
+def joint_key(info: dict, obs: dict) -> str | None:
+    """The measured joint-position observation key of a station: `info["joint_key"]` when given, otherwise `q29` when
+    the observation carries it (legacy 29-joint stations predate the key)."""
+    key = info.get("joint_key")
+    if key:
+        return str(key)
+    return "q29" if "q29" in obs else None
+
+
 def hold_action(info: dict, obs: dict) -> np.ndarray:
     """The 'stay still' action for every env of a batch: absolute joint targets hold the measured joints; a delta action
-    (nut: finger command changes + palm descent) holds with zeros.  `info["hold"]` names the rule; stations that predate
-    it imply it by the action size."""
-    rule = info.get("hold") or ("measured_joints" if int(info.get("action_dim", 29)) == 29 else "zero")
+    (nut: finger command changes + palm descent) holds with zeros.  An absolute-joint station names its measured joint
+    observation key with `info["joint_key"]`; legacy 29-joint stations imply `q29`."""
+    rule = hold_rule(info)
     n = len(obs["q29"]) if "q29" in obs else len(next(iter(obs.values())))
     if rule == "measured_joints":
-        return np.asarray(obs["q29"], np.float32).copy()
+        key = joint_key(info, obs)
+        if key is None or key not in obs:
+            raise ValueError(f"the station holds measured joints but no joint state key {key!r} is in the observation; "
+                             "set info['joint_key']")
+        state = np.asarray(obs[key], np.float32)
+        adim = int(info.get("action_dim", state.shape[-1]))
+        if state.shape[-1] != adim:
+            raise ValueError(f"the measured joint state {key!r} has {state.shape[-1]} joints but action_dim is {adim}")
+        return state.copy()
     return np.zeros((n, int(info["action_dim"])), np.float32)
 
 

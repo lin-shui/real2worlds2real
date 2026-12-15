@@ -1,0 +1,30 @@
+{
+ "schema": "astra_station_extension_v1",
+ "id": "example_branch",
+ "version": "0.1.0",
+ "description": "Example branch index: a pinned external checkout exposing method tools and commands.",
+ "source": {
+  "checkout": "third_party/example_branch",
+  "commit": "replace-with-pinned-commit",
+  "license": "Apache-2.0"
+ },
+ "tools": [
+  "tools"
+ ],
+ "entrypoints": {
+  "serve": [
+   "{python}",
+   "{checkout}/serve.py",
+   "--port",
+   "{port}"
+  ]
+ },
+ "contracts": {
+  "interfaces": [
+   "example_branch_interface"
+  ],
+  "datasets": [
+   "lerobot_v2.1"
+  ]
+ }
+}

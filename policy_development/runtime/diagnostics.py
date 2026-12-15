@@ -1,8 +1,10 @@
-"""Task-independent episode diagnostics from what every cloud station provides (labelled cloud, joints, palm, tactile).
+"""Task-independent episode diagnostics from the proprioception every station provides (joints, palm, tactile) and the
+labelled cloud of cloud stations.
 
 Per labelled object: how high it rose above its start and how far it moved in the table plane; per episode: palm travel,
 final palm height, peak tactile force, length.  These describe *what happened* (grasped and lifted? pushed? never touched?)
-without exposing the hidden judge.  numpy only; used inside the sandbox (live rollouts) and on the host (eval artifacts).
+without exposing the hidden judge.  Stations without a labelled cloud have no object tracks; they still get the palm /
+tactile / length diagnostics.  numpy only; used inside the sandbox (live rollouts) and on the host (eval artifacts).
 """
 from __future__ import annotations
 
@@ -89,8 +91,9 @@ def from_artifacts(art_root, label_names: dict, rows: list, dirs: dict | None = 
         steps = d / "episode" / "steps.jsonl"
         if kf.exists():
             z = np.load(kf)
-            for c, l in zip(z["cloud"], z["labels"]):
-                tr.add({"cloud": c, "labels": l})
+            if "cloud" in z.files and "labels" in z.files:
+                for c, l in zip(z["cloud"], z["labels"]):
+                    tr.add({"cloud": c, "labels": l})
         tr.steps = 0
         if steps.exists():
             for line in steps.read_text().splitlines():

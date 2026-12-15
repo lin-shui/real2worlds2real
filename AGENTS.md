@@ -14,6 +14,7 @@ written in English.
 | The whole way: from a video to a policy prepared for the robot | [`end_to_end/skills/end-to-end/SKILL.md`](end_to_end/skills/end-to-end/SKILL.md) and [the chain](end_to_end/docs/chain.md) |
 | Collection, training or evaluation on a reconstruction-bound policy path | [`end_to_end/skills/data-policy-loop/SKILL.md`](end_to_end/skills/data-policy-loop/SKILL.md) |
 | An object, mechanism, task, policy or backend the tools do not support | [`end_to_end/skills/research-transfer/SKILL.md`](end_to_end/skills/research-transfer/SKILL.md); for reconstruction capabilities, [`real2sim/skills/real2sim-evolve/SKILL.md`](real2sim/skills/real2sim-evolve/SKILL.md). Investigate and validate a capability; do not silently downgrade the task to an existing demonstration. |
+| Adding a policy interface, method tool, task, dataset format or external branch to the station | [`policy_development/docs/extending.md`](policy_development/docs/extending.md) |
 
 `source env.sh` (repository root) puts the three source roots on `PYTHONPATH`: `real2sim/src` (packages `real2sim_harness`,
 `calibrated_scene_reconstruction`), `policy_development/src` (`astra_station`), `end_to_end/src` (`astra_e2e`). An editable installation may

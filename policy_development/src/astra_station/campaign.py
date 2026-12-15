@@ -49,7 +49,7 @@ class Campaign:
             raise CampaignError("binding differs from the campaign's")
         self.site = Site(self.binding["site"])
         self.task = self.site.task_spec(self.binding["task_id"])
-        self.tools = catalog.load(self.site.tools_dir, REPO, self.site.cfg)
+        self.tools = catalog.load(self.site.tool_dirs, REPO, self.site.cfg)
         catalog.check_pins(self.tools, self.cfg["tool_pins"])
         self.ws = Path(self.cfg["workspace"])
         self.s = read(self.dir / "state.json")
@@ -66,7 +66,7 @@ class Campaign:
         d = site.root / "campaigns" / campaign / "astra" / f"{task['station_task']}_{run_id}"
         if (d / "campaign.json").exists():
             raise CampaignError(f"campaign state {d} already exists")
-        tools = catalog.load(site.tools_dir, REPO, site.cfg)
+        tools = catalog.load(site.tool_dirs, REPO, site.cfg)
         cfg = {"schema": "astra_station_campaign_v1", "campaign": campaign, "run_id": run_id, "created": now(),
                "binding": str(Path(binding_path).resolve()), "binding_sha256": b["binding_sha256"], "workspace": str(ws),
                "station_meta": meta, "budget": bud, "caps": {**DEFAULT_CAPS, **(caps or {})},
@@ -113,8 +113,8 @@ class Campaign:
             if name not in self.s["candidates"]:
                 raise CampaignError(f"unknown candidate {name!r}; known: {sorted(self.s['candidates'])}")
             c = self.s["candidates"][name]
-            cands[name] = {"kind": c["kind"], "path": str(self.ws / c["path"]), "tree_sha256": c["tree_sha256"],
-                           "entry": c["entry"], "method": c["method"]}
+            cands[name] = {**{k: v for k, v in c.items() if k not in ("path", "evals")},
+                           "path": str(self.ws / c["path"])}
         for item in args.get("datasets", []):
             name = item["name"] if isinstance(item, dict) else item
             if name not in self.s["datasets"]:
@@ -220,18 +220,26 @@ class Campaign:
             entry = c.get("entry") or ("policy.py" if c["kind"] == "policy" else "program.py")
             if not (p / entry).is_file():
                 raise CampaignError(f"candidate {c['name']} lacks its entry file {entry}")
-            self.s["candidates"][c["name"]] = {
+            record = {
                 "kind": c["kind"], "path": str(p.relative_to(self.ws.resolve())), "entry": entry, "tree_sha256": tree_hash(p),
                 "method": c.get("method", tool_id), "tool": tool_id, "job": job_id, "parent": c.get("parent"),
                 "params": c.get("params", args), "note": c["note"], "evals": []}
+            for key in ("format", "metadata"):
+                if key in c:
+                    record[key] = c[key]
+            self.s["candidates"][c["name"]] = record
             out["candidates"].append(c["name"])
         for d in created.get("datasets", []):
             p = Path(d["path"]).resolve()
             if self.ws.resolve() not in p.parents:
                 raise CampaignError(f"dataset {d['name']} is outside the workspace")
-            self.s["datasets"][d["name"]] = {"path": str(p.relative_to(self.ws.resolve())), "episodes": d["episodes"],
-                                             "frames": d.get("frames"), "domain": d.get("domain"), "note": d["note"],
-                                             "tool": tool_id, "job": job_id, "tree_sha256": tree_hash(p)}
+            record = {"path": str(p.relative_to(self.ws.resolve())), "episodes": d["episodes"],
+                      "frames": d.get("frames"), "domain": d.get("domain"), "note": d["note"],
+                      "tool": tool_id, "job": job_id, "tree_sha256": tree_hash(p)}
+            for key in ("format", "metadata"):
+                if key in d:
+                    record[key] = d[key]
+            self.s["datasets"][d["name"]] = record
             out["datasets"].append(d["name"])
         for e in created.get("evaluations", []):
             c = self.s["candidates"].get(e["candidate"])
