@@ -56,8 +56,9 @@ Only two protocol families are used; the integration must not define a third one
   path was reached by placing the object in the basket.  The task spec `task.json`, sealed partitions and a verified
   binding were created on `spark`; an InSpatio expert trajectory replayed as a scripted station policy reached
   `success=true` on sealed dev start 51 (135 steps).  The 5.1 expert now runs after the pinocchio 2.7 frame fallback.
-  Judge/trajectory/camera parity with the upstream 6.2 reference and the sandboxed campaign `evaluate` tool are still
-  open (the latter is blocked by `bwrap`/`/lib64` on the current hosts; `station_up.sh` + `eval_runner.py` were used).
+  The official sandboxed `evaluate` tool now runs with an ai-silk x86_64 coordinator (user-space bubblewrap) and the
+  spark station over SSH; a one-start smoke site returned `success 1/1` at 135 steps.  Judge/trajectory/camera parity
+  with the upstream 6.2 reference and the full 15-start development evaluation are still open.
 - If an API difference blocks the port, report the concrete blocker before changing the simulation stack.
 - InSpatio's workcell assets, its published LeRobot data and the StarVLA training/serving stack do not depend on the
   simulator version; use them in the shared environment once the task port is validated.

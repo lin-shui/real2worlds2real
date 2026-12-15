@@ -76,8 +76,27 @@ trunk station server/client on the same host.  The smoke used `--piper-max-steps
 - `eval_runner.py` with a hold policy produced the expected timeout record and wrote the program-style artifacts
   (outcome, steps trace, keyframes).
 
-The positive judge case was reached in a standalone env test; a policy rollout reaching success through the station
-has not been run yet.
+The positive judge case was reached in a standalone env test; a scripted expert-replay policy later reached success
+through the station (see the expert and scripted-rollout results above).
+
+## Official campaign sandbox on `ai-silk`
+
+`spark` cannot run the trunk's bubblewrap sandbox (AppArmor restricts unprivileged user namespaces, `/lib64` is absent,
+there is no sudo and no `socat`).  An x86_64 Linux host `ai-silk` was prepared as coordinator; it has working
+unprivileged user namespaces, `/lib64`, Python 3.11 with numpy, and SSH access to `spark`.
+
+- A user-space conda env `/home/lilin/anaconda3/envs/astra` was created with Python 3.12, numpy 2.5.5 and
+  bubblewrap 0.13.1; `bwrap --unshare-all` works there.
+- The station root was installed on ai-silk, the sealed partitions/token were copied from spark, and the site `hosts`
+  entry points at the spark station root over SSH (one slot).  Because GB10 `nvidia-smi` returns `[N/A]` for memory
+  queries, the ai-silk station-root host entry uses `gpu: null` while keeping the slot limit at 1.
+- A one-start smoke site (`development: [51]`) and binding were created, campaign `ps` / run `smoke` was
+  initialized, the scripted replay candidate was placed in its workspace, and the official tool path ran:
+  `astra_station exec --tool evaluate --args '{"candidate":"replay51","starts":"dev"}'`.
+- The adapter started the station on spark through SSH, ran `eval_runner.py` inside `bwrap`, and returned success
+  `1/1` for id 51 (135 steps, 1.6 min wall, `dev_evaluations: 1`).  The candidate registration was manual because no
+  method tool creates a hand-authored scripted policy; the `evaluate` adapter, sandbox, station launch and accounting
+  were the official ones.  The smoke used the task's normal 1200-step limit.
 
 ## Not yet validated
 
@@ -90,11 +109,11 @@ has not been run yet.
   `cam_right_wrist`, task text; `action_dim: 14`, `hold: measured_joints`, `control_hz: 20`.
 - Python 3.11 vs the documented 3.12 and torch 2.9 vs the upstream reference environment should be recorded as
   environment differences for any parity/caveat statement.
-- The trunk campaign's sandboxed `evaluate` tool could not run on `spark` (`bwrap` cannot create its network namespace
-  and the sandbox command expects `/lib64`); `station_up.sh` + `eval_runner.py` were used instead.
+- The full 15-start development evaluation and the production site/binding; the official tool path was validated on
+  ai-silk with a one-start smoke site.  The sandbox remains unavailable on spark itself.
 
 ## Next step
 
-The task-local 5.1 port, task spec, sealed partitions and station backend now exist.  The next open work is the
-sandboxed campaign/long-horizon evaluation on a Linux coordinator host, the InSpatio dataset import, and the StarVLA
-pi0.5 policy runtime/package.
+The task-local 5.1 port, task spec, sealed partitions and station backend now exist, and the official sandboxed
+`evaluate` tool runs from an ai-silk coordinator against the spark station.  The next open work is the full 15-start
+development evaluation, the InSpatio dataset import, and the StarVLA pi0.5 policy runtime/package.

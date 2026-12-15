@@ -90,5 +90,6 @@ host environment (or pass the corresponding `--piper-*` arguments in a site-spec
 - The task spec declares the `program` deliverable, but the program path has not yet been exercised by the smoke tests.
 - The 5.1 compatibility patch is applied to the InSpatio checkout by the operator; see `compat/README.md`.
 - No real-robot station is provided here; real validation remains pending.
-- The campaign's sandboxed `evaluate` tool requires a Linux host with working unprivileged `bwrap` (and a
-  multiarch-compatible `/lib64`); on `spark` the station was exercised through `station_up.sh` and `eval_runner.py`.
+- The campaign's sandboxed `evaluate` tool requires a Linux coordinator with working unprivileged `bwrap` (and a
+  multiarch-compatible `/lib64`).  It was validated from an x86_64 ai-silk coordinator against the spark station;
+  spark itself cannot run the sandbox.

@@ -74,14 +74,22 @@ On `spark` (aarch64, NVIDIA GB10, Isaac Sim 5.1.0, Isaac Lab 2.3 extension, torc
   start 51 (188 actions) was replayed as a scripted policy through `eval_runner.py`: the station reported
   `success=true` at step 135 (term `success`, 39.7 s).  For the overlapping 135 steps, the station actions matched the
   expert actions within 5e-6 and the 14-D states within 1.6e-4.
+- The official sandboxed campaign tool was validated from an x86_64 Linux coordinator (`ai-silk`): the station root
+  was installed there, bubblewrap was installed in a user-space conda env (`bwrap --unshare-all` works), sealed
+  files were copied from spark, and the site `hosts` entry launched the spark station over SSH.  A one-start smoke
+  site (`development: [51]`) and campaign were created and the official
+  `astra_station exec --tool evaluate --args '{"candidate":"replay51","starts":"dev"}'` returned `success 1/1`
+  (135 steps, `dev_evaluations: 1`).  The hand-authored replay candidate was registered manually; the evaluate
+  adapter, bubblewrap sandbox, remote station launch and accounting were the official path.
 
 The formal parity/acceptance checks are still open: positive-case judge parity against upstream 6.2, dynamics and
 camera pixel parity, the InSpatio dataset import, policy runtime/package (`pi05`), and real-robot preparation.
 The task spec declares both `policy` and `program` deliverables; the program path is not yet exercised by the smoke
 tests.
-The trunk campaign's sandboxed `evaluate` tool was not run on `spark`: `bwrap` cannot create the required network
-namespace there and the sandbox command also expects `/lib64`; the station was exercised through `station_up.sh` +
-`eval_runner.py` instead.  This is an environment limitation, not a change to the station judge or evaluation path.
+The sandboxed campaign tool does not run on `spark` itself (`bwrap` cannot create the required network namespace there
+and the sandbox command also expects `/lib64`); the coordinator setup above supplies that environment.  On the GB10
+station host, `nvidia-smi` returns `[N/A]` for memory queries, so the coordinator's host entry sets `gpu: null` and
+relies on its single-slot limit instead of the memory pre-check.
 
 ## Tests
 
