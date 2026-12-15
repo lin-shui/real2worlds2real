@@ -14,6 +14,9 @@ adaptation to Isaac Sim 5.1 / Isaac Lab 2.3.  The upstream checkout stays at its
      torch tensors directly);
    - quaternion convention at the sim boundary: Lab 2.3 uses WXYZ while the upstream code assumes XYZW;
    - the task's `TargetCenterOfMass` term reimplemented against `ManagerTermBase`.
+   - expert-role compatibility for pinocchio 2.7: its `Frame` exposes `.parent` instead of `.parentJoint` (the
+     fallback is in `collect/experts/planning/kinematics.py`; the station policy path does not need this, but the
+     collection/expert rollout does).
 3. `prepare_workcell_5_1.py --asset-root <derived workcell>` standardizes camera primitive transform operations in
    the **derived** `robot.usdc` and updates that derived workcell's manifest hash.  Upstream assets are untouched.
 

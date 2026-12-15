@@ -48,13 +48,16 @@ Only two protocol families are used; the integration must not define a third one
   reference on fixed cases.  Report the result as a 5.1 port, not as InSpatio's validated 6.2 environment.
   **Status: first spike done on `spark`** — physics env, reset, stepping, `eval_success` call and three-camera render
   all ran under Isaac Sim 5.1; API and quaternion-convention differences are listed in
-  [inspatio_5_1_compat_spike.md](inspatio_5_1_compat_spike.md) with the temporary patch
+  [inspatio_5_1_compat_spike.md](inspatio_5_1_compat_spike.md) with the task-local patch
   [inspatio_5_1.patch](../tasks/piper_pick_place_basket/compat/inspatio_5_1.patch).  Judge parity and dynamics/camera
   parity are still open.  The first task-local station backend now lives in
   [tasks/piper_pick_place_basket](../tasks/piper_pick_place_basket/README.md); its station smoke passed on `spark`
   (info, sealed reset, step, camera shapes, timeout, training reset, eval-runner artifacts) and the judge's positive
-  path was reached by placing the object in the basket.  A policy rollout reaching success and judge/trajectory parity
-  with the upstream reference are still open.
+  path was reached by placing the object in the basket.  The task spec `task.json`, sealed partitions and a verified
+  binding were created on `spark`; an InSpatio expert trajectory replayed as a scripted station policy reached
+  `success=true` on sealed dev start 51 (135 steps).  The 5.1 expert now runs after the pinocchio 2.7 frame fallback.
+  Judge/trajectory/camera parity with the upstream 6.2 reference and the sandboxed campaign `evaluate` tool are still
+  open (the latter is blocked by `bwrap`/`/lib64` on the current hosts; `station_up.sh` + `eval_runner.py` were used).
 - If an API difference blocks the port, report the concrete blocker before changing the simulation stack.
 - InSpatio's workcell assets, its published LeRobot data and the StarVLA training/serving stack do not depend on the
   simulator version; use them in the shared environment once the task port is validated.

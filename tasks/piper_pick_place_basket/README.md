@@ -10,13 +10,13 @@ under `compat/` and are applied to the operator's pinned InSpatio checkout, neve
 |---|---|
 | `task.md` | task description, provenance, scope and open items |
 | `station_api.md` | observed arrays, actions, `info()` facts, starts and judge semantics |
-| `task.example.json` | task spec (`astra_station_task_v1`) example; replace the `<...>` placeholders |
+| `task.json` | task spec (`astra_station_task_v1`); site-independent, with the InSpatio checkout and asset root supplied by the station host environment |
 | `station_backend_piper.py` | station backend mapping the InSpatio task env onto the trunk backend contract |
 | `piper_task_cfg.py` | task-local config selecting the public object packages in the staged workcell |
 | `compat/apply_inspatio_5_1.py` | applies (idempotently) the 5.1 patch to a pinned InSpatio checkout |
 | `compat/inspatio_5_1.patch` | the 5.1 compatibility patch |
 | `compat/prepare_workcell_5_1.py` | standardizes camera prim transform ops in the **derived** workcell copy |
-| `data/` | site data pointer; the InSpatio dataset import is still pending |
+| station data pointer | `station:task_data/piper_pick_place_basket` in the station root; the InSpatio dataset import is still pending |
 
 ## Setup on an Isaac Sim 5.1 host
 
@@ -39,8 +39,15 @@ under `compat/` and are applied to the operator's pinned InSpatio checkout, neve
    isaaclab.sh -p tasks/piper_pick_place_basket/compat/prepare_workcell_5_1.py \
        --headless --asset-root "$PIPER_ASSET_ROOT"
    ```
-5. Create sealed partitions for the station (site protocol) and copy `task.example.json` to `task.json`, replacing
-   `<INSPATIO_ROOT>`, `<PIPER_ASSET_ROOT>` and the SKU choice.  Start the station with the site's normal launcher.
+5. Set `INSPATIO_ROOT` and `R2S2R_ASSET_ROOT` for the station host (for example in the installed station root's
+   `sim/server/station_host.env`), then create the sealed partitions for the station:
+   ```bash
+   python policy_development/station/server/partitions.py \
+       "$STATION_ROOT/sim/sealed/piper_pick_place_partitions.json"
+   ```
+   Start the station with the site's normal launcher.  The task spec is `task.json`; it carries no machine-specific
+   paths.  Create the station data directory `$STATION_ROOT/task_data/piper_pick_place_basket` and populate it when the
+   InSpatio dataset is imported.
 
 The backend reads `INSPATIO_ROOT` and `R2S2R_ASSET_ROOT` from the station `env` or from the corresponding
 `--piper-*` arguments.
@@ -62,9 +69,19 @@ On `spark` (aarch64, NVIDIA GB10, Isaac Sim 5.1.0, Isaac Lab 2.3 extension, torc
   sealed seed, reset and step, observation shapes (`state` `(1,14)`, three cameras `(1,480,640,3)` uint8), timeout
   outcomes, training reset with automatic `after_train_episodes`, and an `eval_runner.py` hold-policy run with
   artifacts (the smoke used a 5-step limit override so it finished quickly).
+- On `spark`, the station was launched from the installed site's `station_up.sh` using `task.json`, with sealed
+  partitions (`dev` 15, `unseen` 15, `heldout` 50) and a verified binding.  An InSpatio expert trajectory on sealed dev
+  start 51 (188 actions) was replayed as a scripted policy through `eval_runner.py`: the station reported
+  `success=true` at step 135 (term `success`, 39.7 s).  For the overlapping 135 steps, the station actions matched the
+  expert actions within 5e-6 and the 14-D states within 1.6e-4.
 
 The formal parity/acceptance checks are still open: positive-case judge parity against upstream 6.2, dynamics and
 camera pixel parity, the InSpatio dataset import, policy runtime/package (`pi05`), and real-robot preparation.
+The task spec declares both `policy` and `program` deliverables; the program path is not yet exercised by the smoke
+tests.
+The trunk campaign's sandboxed `evaluate` tool was not run on `spark`: `bwrap` cannot create the required network
+namespace there and the sandbox command also expects `/lib64`; the station was exercised through `station_up.sh` +
+`eval_runner.py` instead.  This is an environment limitation, not a change to the station judge or evaluation path.
 
 ## Tests
 

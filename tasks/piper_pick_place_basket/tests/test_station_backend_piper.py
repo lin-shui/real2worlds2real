@@ -154,18 +154,19 @@ class TestPiperStationContract(unittest.TestCase):
         self.assertEqual(backend.steps, 2)
         self.assertIsNone(backend.outcome)
 
-    def test_example_task_spec_matches_backend(self):
+    def test_task_spec_matches_backend(self):
         base = ROOT / "tasks" / "piper_pick_place_basket"
-        spec = json.loads((base / "task.example.json").read_text())
+        spec = json.loads((base / "task.json").read_text())
         self.assertEqual(spec["schema"], "astra_station_task_v1")
         self.assertEqual(spec["policy_io"]["interface"], INTERFACE)
         self.assertEqual(spec["policy_io"]["image_keys"], [key for _, key in CAMERA_KEYS])
         self.assertEqual(spec["policy_io"]["action_dim"], 14)
         self.assertEqual(spec["station"]["runtime"], PiperStation.runtime)
         self.assertEqual(spec["station"]["num_envs"], 1)
+        self.assertEqual(spec["station"]["partition_kind"], "piper_pick_place")
         self.assertTrue((base / spec["doc"]).is_file())
         self.assertTrue((base / spec["station_doc"]).is_file())
-        self.assertTrue((base / spec["data"]).is_dir())
+        self.assertEqual(spec["data"], "station:task_data/piper_pick_place_basket")
 
 
 if __name__ == "__main__":

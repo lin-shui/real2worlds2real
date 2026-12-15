@@ -22,9 +22,9 @@ configuration because the upstream simulator builds one SKU environment per conf
   seeds, are fixed by the task definition, not by the candidate.
 - **Starts:** sealed start ids map to seeds.  A seed reproduces a layout for the fixed SKU and visual mode; training
   starts draw fresh random seeds.
-- **Data:** no InSpatio dataset is copied into this repository.  `data/` is the site's pointer location for the
-  branch's demonstrations (InSpatio `piper_dual_qpos_20hz_h30` LeRobot dataset); the conversion/import step is still
-  pending and is not claimed as done.
+- **Data:** no InSpatio dataset is copied into this repository.  The task spec points at
+  `station:task_data/piper_pick_place_basket` in the station root for the branch's demonstrations (InSpatio
+  `piper_dual_qpos_20hz_h30` LeRobot dataset); the conversion/import step is still pending and is not claimed as done.
 
 ## Environment and provenance
 

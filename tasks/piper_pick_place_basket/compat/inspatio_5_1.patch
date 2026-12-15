@@ -288,3 +288,19 @@
  
  
  @configclass
+--- a/src/r2s2r/collect/experts/planning/kinematics.py
++++ b/src/r2s2r/collect/experts/planning/kinematics.py
+@@ -73,9 +73,12 @@
+         link = self.model.getFrameId(arm.tcp_link)
+         frame = self.model.frames[link]
+         offset = pin.SE3(np.eye(3), np.asarray(arm.tcp_offset, float))
++        parent_joint = getattr(frame, "parentJoint", None)
++        if parent_joint is None:  # Pinocchio 2.x names the frame's parent joint `parent`
++            parent_joint = frame.parent
+         self._tcp = self.model.addFrame(
+             pin.Frame(
+-                "tcp", frame.parentJoint, link, frame.placement * offset, pin.FrameType.OP_FRAME
++                "tcp", parent_joint, link, frame.placement * offset, pin.FrameType.OP_FRAME
+             )
+         )
+         self._link_ids = {

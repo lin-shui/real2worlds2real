@@ -32,6 +32,12 @@ copy of the pinned InSpatio checkout only.  No upstream change is proposed.
   `[x,y,z,w] = wxyz[[4,5,6,3]]` and the check was re-run.
 - The spike used a local task subclass with the public object IDs as `skus` because the task's original
   `Capture_RI_*` asset set is not in the source archive.
+- **Expert rollout:** with the pinocchio 2.7 frame fallback, InSpatio's pick-and-place expert completed sealed dev
+  seed `382493107` in 188 rows (strict task success true, 16.6 s).
+- **Scripted station rollout:** that 188-action trajectory was replayed by a candidate policy through the installed
+  site's `station_up.sh` and `eval_runner.py` on sealed dev start 51.  The station reported `success=true` at step 135
+  (term `success`, 39.7 s).  For the overlapping 135 steps the replayed actions matched the expert actions within
+  5e-6 and the 14-D states within 1.6e-4.
 
 ## Compatibility differences and adaptations
 
@@ -51,6 +57,7 @@ The focused patch is
 | Index methods | `write_*_to_sim_index`, `set_joint_position_target_index` | Lab 2.3 methods have no `_index` suffix | strip `_index` |
 | Quaternion convention | XYZW (`Rotation.as_quat()`) in initial states, layout/placement writes and pose reads | Lab 2.3 uses WXYZ for `InitialStateCfg.rot`, `write_root_*_to_sim` and the `*_pose_w` tensors | convert at the simulation boundary (initial states, writes, pose reads); keep internal math XYZW |
 | Camera prims | camera sensor over an existing camera prim | Lab 2.3 `Camera` builds `XformPrimView` and requires canonical `[translate, orient, scale]` ops; InSpatio's robot camera prims use `xformOp:transform:cameraRig` | call `standardize_xform_ops` on the camera prims in the **derived** workcell `robot.usdc` and update its manifest hash; upstream asset untouched |
+| Expert kinematics | `Frame.parentJoint` | pinocchio 2.7.0 exposes `Frame.parent` | use a fallback in `collect/experts/planning/kinematics.py`; needed for the InSpatio expert, not for station policy actions |
 
 The quaternion-convention difference is semantic, not just an API rename: it must be covered by parity checks
 (observations, object poses, success decisions), not only by an import/step smoke test.
@@ -74,17 +81,20 @@ has not been run yet.
 
 ## Not yet validated
 
-- A full policy rollout reaching success and equality of the hidden judge with InSpatio's reference on fixed
-  seeds/layouts (the judge's positive path itself was reached by the standalone placement test above).
+- Equality of the hidden judge and trajectories with InSpatio's **6.2 reference** on fixed seeds/layouts; the
+  comparisons above are within the 5.1 port (expert rollout vs station replay).
 - Dynamics, camera intrinsics/pixels and Rich DR appearance parity with the upstream 6.2 environment.
-- The collection/expert pipeline and the closed-loop policy evaluation (`r2s2r eval`) on 5.1.
+- The full collection pipeline and the closed-loop policy evaluation (`r2s2r eval`) beyond the expert replay above;
+  the expert itself now runs on 5.1.
 - Station backend mapping to the branch policy contract: `state` (14-D qpos), `cam_high`, `cam_left_wrist`,
   `cam_right_wrist`, task text; `action_dim: 14`, `hold: measured_joints`, `control_hz: 20`.
 - Python 3.11 vs the documented 3.12 and torch 2.9 vs the upstream reference environment should be recorded as
   environment differences for any parity/caveat statement.
+- The trunk campaign's sandboxed `evaluate` tool could not run on `spark` (`bwrap` cannot create its network namespace
+  and the sandbox command expects `/lib64`); `station_up.sh` + `eval_runner.py` were used instead.
 
 ## Next step
 
-Turn the temporary adaptations into a task-local 5.1 port (patch set or shim package) under
-`tasks/piper_pick_place_basket/`, then implement the station backend and policy wrapper without changing the branch's
-policy I/O or dataset protocols.
+The task-local 5.1 port, task spec, sealed partitions and station backend now exist.  The next open work is the
+sandboxed campaign/long-horizon evaluation on a Linux coordinator host, the InSpatio dataset import, and the StarVLA
+pi0.5 policy runtime/package.

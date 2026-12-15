@@ -77,7 +77,8 @@ for smoke tests; it is not the task protocol.
 | `--piper-max-steps` | test-only step limit override; 0 keeps the task limit |
 
 Launch on a host with Isaac Sim 5.1 through the trunk station launcher (it starts the Isaac app before loading the
-backend); an example station block is in [task.example.json](task.example.json).
+backend); the station block is in [task.json](task.json).  Set `INSPATIO_ROOT` and `R2S2R_ASSET_ROOT` in the station
+host environment (or pass the corresponding `--piper-*` arguments in a site-specific spec).
 
 ## Known limits
 
@@ -86,5 +87,8 @@ backend); an example station block is in [task.example.json](task.example.json).
 - InSpatio's closed-loop policy checks success before each chunk; this backend checks the same evaluation predicate
   after every control step and then performs the settle/final check.  The two timings can differ by up to one policy
   chunk.
+- The task spec declares the `program` deliverable, but the program path has not yet been exercised by the smoke tests.
 - The 5.1 compatibility patch is applied to the InSpatio checkout by the operator; see `compat/README.md`.
 - No real-robot station is provided here; real validation remains pending.
+- The campaign's sandboxed `evaluate` tool requires a Linux host with working unprivileged `bwrap` (and a
+  multiarch-compatible `/lib64`); on `spark` the station was exercised through `station_up.sh` and `eval_runner.py`.
