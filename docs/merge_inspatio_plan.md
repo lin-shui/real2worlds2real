@@ -192,10 +192,14 @@ in `station_api.md`; the hidden judge uses the task's own `eval_success` rule.
 
 **Data/StarVLA inputs status (2026-12-16):** the public ModelScope `lerobot/` directory does not yet contain
 trajectories (only object packages), so there is no published LeRobot training set to import.  A one-episode smoke
-collection through the 5.1 port succeeded (plan/physics/render/finalize, 189 frames, three cameras, validated); see
-[inspatio_phase2_data_spike.md](inspatio_phase2_data_spike.md).  The StarVLA environment and the 16.6 GB pi0.5 base
-weights are not present on the current hosts; a host-local LIBERO checkpoint was not substituted.  A dedicated
-StarVLA environment, weights and a dataset decision are required before the Phase 2 train/export/evaluate steps.
+collection through the 5.1 port succeeded (plan/physics/render/finalize, 189 frames, three cameras, validated).
+The ModelScope `lerobot/pi05_base` checkpoint and `keithyc/paligemma_tokenizer` were downloaded and verified against
+StarVLA's `PI05` model (813/813 tensors loaded, no missing or shape-mismatched keys); a provisional Spark environment
+then completed a two-step, one-episode training smoke with batch size 1 and exported a package.  This is plumbing
+evidence only: it has not been served or evaluated, the default tied-weight `safetensors` save failed without
+DeepSpeed, and the recipe's batch size 10 did not fit alongside other GPU tenants.  A dataset of usable size, a
+decision on the training environment, and campaign registration/serving remain.  See
+[inspatio_phase2_data_spike.md](inspatio_phase2_data_spike.md).
 
 - `collect_pi05` tool adapter: run the PiPER collection task ported to the shared 5.1 stack (Rich DR / selected
   variant), or import InSpatio's published LeRobot dataset; register the dataset with provenance.
