@@ -58,7 +58,10 @@ Only two protocol families are used; the integration must not define a third one
   `success=true` on sealed dev start 51 (135 steps).  The 5.1 expert now runs after the pinocchio 2.7 frame fallback.
   The official sandboxed `evaluate` tool now runs with an ai-silk x86_64 coordinator (user-space bubblewrap) and the
   spark station over SSH; a one-start smoke site returned `success 1/1` at 135 steps.  Judge/trajectory/camera parity
-  with the upstream 6.2 reference and the full 15-start development evaluation are still open.
+  with the upstream 6.2 reference and a full 15-start evaluation by a learned/general policy are still open.  The
+  expert solved all 15 dev seeds at attempt 0; a test-only image-lookup replay fixture scored `14/15` on the full
+  15-start official evaluation (id 60 ended `settled`), which also exposed the per-step-vs-chunk success-check timing
+  difference to analyze.
 - If an API difference blocks the port, report the concrete blocker before changing the simulation stack.
 - InSpatio's workcell assets, its published LeRobot data and the StarVLA training/serving stack do not depend on the
   simulator version; use them in the shared environment once the task port is validated.

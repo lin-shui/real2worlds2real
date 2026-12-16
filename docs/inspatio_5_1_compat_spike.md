@@ -98,6 +98,18 @@ unprivileged user namespaces, `/lib64`, Python 3.11 with numpy, and SSH access t
   method tool creates a hand-authored scripted policy; the `evaluate` adapter, sandbox, station launch and accounting
   were the official ones.  The smoke used the task's normal 1200-step limit.
 
+The full 15-start dev split was then evaluated through the same official path:
+
+- InSpatio's expert completed all 15 dev seeds (ids 51-65) at attempt 0: 15/15 strict success, 167-240 rows each.
+- A test-only replay fixture keyed on the initial head image (all 15 image matches were correct) was placed in the
+  campaign workspace and evaluated with `astra_station exec --tool evaluate ... starts=dev`.
+- The official tool returned `success 14/15` (`dev_evaluations: 1`, 19.2 min wall).  Ids 51-59 and 61-65 ended with
+  `success`; id 60 ended with term `settled` after 164 steps: the evaluation predicate became true, then the final
+  check after the settle hold was false.
+- This is a fixture for station/judge integration validation, not a general policy or a result eligible for freezing.
+  The `settled` case records the timing difference between this backend (success checked after every control step)
+  and InSpatio's policy loop (checked before each chunk); it needs explicit analysis before claiming judge parity.
+
 ## Not yet validated
 
 - Equality of the hidden judge and trajectories with InSpatio's **6.2 reference** on fixed seeds/layouts; the
@@ -109,8 +121,10 @@ unprivileged user namespaces, `/lib64`, Python 3.11 with numpy, and SSH access t
   `cam_right_wrist`, task text; `action_dim: 14`, `hold: measured_joints`, `control_hz: 20`.
 - Python 3.11 vs the documented 3.12 and torch 2.9 vs the upstream reference environment should be recorded as
   environment differences for any parity/caveat statement.
-- The full 15-start development evaluation and the production site/binding; the official tool path was validated on
-  ai-silk with a one-start smoke site.  The sandbox remains unavailable on spark itself.
+- A full 15-start development evaluation by a learned/general policy; the 15-start run above used the test-only
+  image-lookup replay fixture (14/15 with one `settled` result).  The sandbox remains unavailable on spark itself;
+  ai-silk is the working coordinator.
+- The production agent loop with a method-generated candidate; the fixture candidates were registered manually.
 
 ## Next step
 
