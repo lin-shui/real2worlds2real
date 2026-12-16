@@ -83,8 +83,11 @@ On `spark` (aarch64, NVIDIA GB10, Isaac Sim 5.1.0, Isaac Lab 2.3 extension, torc
   adapter, bubblewrap sandbox, remote station launch and accounting were the official path.
 - All 15 dev seeds (ids 51-65) were solved by the InSpatio expert at attempt 0 (15/15 strict success, 167-240 rows).
   A test-only dev-start image-lookup replay fixture was evaluated on the full 15-start dev split through the official
-  tool; it returned `14/15` (ids 51-59 and 61-65 success; id 60 term `settled`, 164 steps, `dev_evaluations: 1`,
-  19.2 min).  The fixture is not a general policy and was not used to freeze a candidate.
+  tool.  The first run returned `14/15` (id 60 term `settled` at 164 steps); analysis showed that stopping at step 164
+  and holding that action failed the final `fingers_free` check while holding the step-165 action succeeded, matching
+  InSpatio's 15-step chunk-boundary checks.  The backend now defaults to a 15-step success-check cadence; the rerun
+  returned `15/15` (`dev_evaluations: 1`, median 150 steps, 20.1 min).  The fixture is not a general policy and was
+  not used to freeze a candidate.
 
 The formal parity/acceptance checks are still open: positive-case judge parity against upstream 6.2, dynamics and
 camera pixel parity, the InSpatio dataset import, policy runtime/package (`pi05`), and real-robot preparation.

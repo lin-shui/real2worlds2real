@@ -53,6 +53,9 @@ class PiperStation(TaskBackend):
         parser.add_argument("--piper-partition-kind", default="", help="sealed partition file kind (default piper_pick_place)")
         parser.add_argument("--piper-max-steps", type=int, default=0,
                             help="override the task's max_episode_s * control_hz step limit (0 keeps the task's limit)")
+        parser.add_argument("--piper-success-check-steps", type=int, default=15,
+                            help="evaluate the hidden success predicate every N control steps (default 15: the InSpatio "
+                                 "pi0.5 synchronous evaluation horizon; 1 checks every step)")
 
     def __init__(self, args, num_envs):
         if int(num_envs) != 1:
@@ -117,6 +120,9 @@ class PiperStation(TaskBackend):
         self.max_episode_steps = int(round(float(self.env.cfg.max_episode_s) * self.control_hz))
         if args.piper_max_steps > 0:
             self.max_episode_steps = int(args.piper_max_steps)
+        if args.piper_success_check_steps < 1:
+            raise SystemExit("--piper-success-check-steps must be at least 1")
+        self.success_check_steps = int(args.piper_success_check_steps)
         self.settle_s = float(self.env.cfg.settle_s)
         self.steps = 0
         self.active = np.zeros(self.num_envs, dtype=bool)
@@ -201,7 +207,7 @@ class PiperStation(TaskBackend):
         self.last_action = action.copy()
         self._step_env(action)
         self.steps += 1
-        if self._check_success():
+        if self.steps % self.success_check_steps == 0 and self._check_success():
             if self.settle_s > 0:
                 self._hold(self.env, self.last_action, self.settle_s)
             final = self._check_success()
@@ -242,6 +248,7 @@ class PiperStation(TaskBackend):
             "joint_key": "state",
             "proprio": ["state"],
             "image_keys": [key for _, key in CAMERA_KEYS],
+            "success_check_steps": self.success_check_steps,
             "kinematics": False,
         }
 

@@ -62,6 +62,7 @@ class TestPiperStationContract(unittest.TestCase):
         backend.text = "Pick up the object and place it in the basket."
         backend.control_hz = 20.0
         backend.max_episode_steps = 1200
+        backend.success_check_steps = 15
         backend._joint_names = [f"j{i}" for i in range(14)]
         return backend
 
@@ -73,6 +74,7 @@ class TestPiperStationContract(unittest.TestCase):
         self.assertEqual(info["hold"], "measured_joints")
         self.assertEqual(info["joint_key"], "state")
         self.assertEqual(info["image_keys"], [key for _, key in CAMERA_KEYS])
+        self.assertEqual(info["success_check_steps"], 15)
         self.assertEqual(info["control_hz"], 20.0)
         self.assertEqual(info["max_steps"], 1200)
         self.assertFalse(info["kinematics"])
@@ -85,6 +87,7 @@ class TestPiperStationContract(unittest.TestCase):
         self.assertEqual(args.piper_task, "piper_pick_place_public")
         self.assertEqual(args.piper_visual_mode, "clean")
         self.assertEqual(args.piper_max_steps, 0)
+        self.assertEqual(args.piper_success_check_steps, 15)
 
     def test_observe_maps_arrays_and_refreshes_active(self):
         backend = self.make_backend()
@@ -125,6 +128,7 @@ class TestPiperStationContract(unittest.TestCase):
         backend._hold = lambda env, action, seconds: None
         backend._check_success = lambda: success
         backend._observe = lambda: {}
+        backend.success_check_steps = 1
         return backend
 
     def test_step_success_and_settle(self):
@@ -153,6 +157,18 @@ class TestPiperStationContract(unittest.TestCase):
         self.assertFalse(done[0])
         self.assertEqual(backend.steps, 2)
         self.assertIsNone(backend.outcome)
+
+    def test_success_check_cadence(self):
+        backend = self.step_backend(success=True)
+        backend.success_check_steps = 15
+        done = backend.step(np.zeros((1, 14), dtype=np.float32))
+        self.assertFalse(done[0])
+        self.assertEqual(backend.steps, 1)
+        self.assertIsNone(backend.outcome)
+        backend.steps = 14
+        done = backend.step(np.zeros((1, 14), dtype=np.float32))
+        self.assertTrue(done[0])
+        self.assertEqual(backend.outcome, {"success": True, "term": "success", "steps": 15})
 
     def test_task_spec_matches_backend(self):
         base = ROOT / "tasks" / "piper_pick_place_basket"

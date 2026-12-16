@@ -103,12 +103,19 @@ The full 15-start dev split was then evaluated through the same official path:
 - InSpatio's expert completed all 15 dev seeds (ids 51-65) at attempt 0: 15/15 strict success, 167-240 rows each.
 - A test-only replay fixture keyed on the initial head image (all 15 image matches were correct) was placed in the
   campaign workspace and evaluated with `astra_station exec --tool evaluate ... starts=dev`.
-- The official tool returned `success 14/15` (`dev_evaluations: 1`, 19.2 min wall).  Ids 51-59 and 61-65 ended with
+- The first run returned `success 14/15` (`dev_evaluations: 1`, 19.2 min wall).  Ids 51-59 and 61-65 ended with
   `success`; id 60 ended with term `settled` after 164 steps: the evaluation predicate became true, then the final
   check after the settle hold was false.
+- Analysis of id 60: the evaluation predicate was true from step 164 onward; holding the action from step 164 for
+  `settle_s` made the final `fingers_free` check false, while holding the step-165 action made the final check true.
+  InSpatio's synchronous policy checks before each 15-step chunk, so it would stop at step 165.  The backend now
+  evaluates the predicate every 15 control steps by default (matching the pi0.5 synchronous `execute_horizon`), with
+  `--piper-success-check-steps` for other horizons.
+- Re-running the official full 15-start evaluation with the same fixture gave `success 15/15` (`dev_evaluations: 1`,
+  median 150 steps, 20.1 min wall); the earlier 14/15 result remains in the campaign ledger.
 - This is a fixture for station/judge integration validation, not a general policy or a result eligible for freezing.
-  The `settled` case records the timing difference between this backend (success checked after every control step)
-  and InSpatio's policy loop (checked before each chunk); it needs explicit analysis before claiming judge parity.
+  The cadence alignment removed the id-60 termination artifact by matching InSpatio's documented chunk-boundary check;
+  it does not change the success predicate.
 
 ## Not yet validated
 
@@ -121,13 +128,13 @@ The full 15-start dev split was then evaluated through the same official path:
   `cam_right_wrist`, task text; `action_dim: 14`, `hold: measured_joints`, `control_hz: 20`.
 - Python 3.11 vs the documented 3.12 and torch 2.9 vs the upstream reference environment should be recorded as
   environment differences for any parity/caveat statement.
-- A full 15-start development evaluation by a learned/general policy; the 15-start run above used the test-only
-  image-lookup replay fixture (14/15 with one `settled` result).  The sandbox remains unavailable on spark itself;
-  ai-silk is the working coordinator.
+- A full 15-start development evaluation by a learned/general policy; the 15-start fixture run is 15/15 after the
+  cadence alignment.  The sandbox remains unavailable on spark itself; ai-silk is the working coordinator.
 - The production agent loop with a method-generated candidate; the fixture candidates were registered manually.
 
 ## Next step
 
-The task-local 5.1 port, task spec, sealed partitions and station backend now exist, and the official sandboxed
-`evaluate` tool runs from an ai-silk coordinator against the spark station.  The next open work is the full 15-start
-development evaluation, the InSpatio dataset import, and the StarVLA pi0.5 policy runtime/package.
+The task-local 5.1 port, task spec, sealed partitions and station backend now exist; the official sandboxed `evaluate`
+tool runs from an ai-silk coordinator against the spark station, and the test-only 15-start dev fixture is 15/15 after
+aligning the success-check cadence.  The next open work is a learned/general 15-start evaluation, the InSpatio dataset
+import, and the StarVLA pi0.5 policy runtime/package.

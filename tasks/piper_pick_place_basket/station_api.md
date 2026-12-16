@@ -45,6 +45,7 @@ The backend reports:
   "joint_key": "state",
   "proprio": ["state"],
   "image_keys": ["cam_high", "cam_left_wrist", "cam_right_wrist"],
+  "success_check_steps": 15,
   "kinematics": false
 }
 ```
@@ -60,8 +61,11 @@ for smoke tests; it is not the task protocol.
   and visual mode.  Training resets use fresh random seeds.
 - The hidden judge is the task's own evaluation check (`eval_success()`); its code and parameters stay in the fixed
   task backend.  Success is reported only in the `ended` record at episode end.
-- After the task's success predicate first becomes true, the backend holds the last action for the task's `settle_s`
-  and evaluates the judge once more, mirroring InSpatio's closed-loop evaluation.  Timeouts end as failures.
+- The task's success predicate is evaluated every `success_check_steps` control steps (default 15, the pi0.5
+  synchronous `execute_horizon` used by InSpatio's closed-loop evaluation, which checks before each chunk).  After it
+  first evaluates true, the backend holds the last action for the task's `settle_s` and evaluates the judge once more,
+  mirroring InSpatio's evaluation.  Timeouts end as failures.  `--piper-success-check-steps 1` restores a per-step
+  check for diagnostics; it is not the default evaluation timing.
 - The reset settles the robot at the home pose for the task's `settle_s` before the episode's first control step,
   mirroring InSpatio's evaluation setup.
 
@@ -75,6 +79,7 @@ for smoke tests; it is not the task protocol.
 | `--piper-sku` | one SKU from the task config (default: first) |
 | `--piper-visual-mode` | `clean` or `random` (default: `clean`) |
 | `--piper-max-steps` | test-only step limit override; 0 keeps the task limit |
+| `--piper-success-check-steps` | evaluate the success predicate every N control steps (default 15) |
 
 Launch on a host with Isaac Sim 5.1 through the trunk station launcher (it starts the Isaac app before loading the
 backend); the station block is in [task.json](task.json).  Set `INSPATIO_ROOT` and `R2S2R_ASSET_ROOT` in the station
@@ -84,9 +89,9 @@ host environment (or pass the corresponding `--piper-*` arguments in a site-spec
 
 - One env / one SKU per station process; `num_envs > 1` is refused.
 - The public `obj_*` SKUs are used; upstream `Capture_RI_*` assets are not assumed.
-- InSpatio's closed-loop policy checks success before each chunk; this backend checks the same evaluation predicate
-  after every control step and then performs the settle/final check.  The two timings can differ by up to one policy
-  chunk.
+- InSpatio's closed-loop policy checks success before each chunk; the backend defaults to the same 15-step cadence
+  and performs the same settle/final check.  A policy with a different execution horizon must set
+  `--piper-success-check-steps` to that horizon for comparable termination timing.
 - The task spec declares the `program` deliverable, but the program path has not yet been exercised by the smoke tests.
 - The 5.1 compatibility patch is applied to the InSpatio checkout by the operator; see `compat/README.md`.
 - No real-robot station is provided here; real validation remains pending.
