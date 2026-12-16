@@ -16,6 +16,7 @@ under `compat/` and are applied to the operator's pinned InSpatio checkout, neve
 | `compat/apply_inspatio_5_1.py` | applies (idempotently) the 5.1 patch to a pinned InSpatio checkout |
 | `compat/inspatio_5_1.patch` | the 5.1 compatibility patch |
 | `compat/prepare_workcell_5_1.py` | standardizes camera prim transform ops in the **derived** workcell copy |
+| `compat/collect_plan_5_1.py` | starts the Isaac 5.1 app before calling InSpatio's collection planner |
 | station data pointer | `station:task_data/piper_pick_place_basket` in the station root; the InSpatio dataset import is still pending |
 
 ## Setup on an Isaac Sim 5.1 host
@@ -51,6 +52,23 @@ under `compat/` and are applied to the operator's pinned InSpatio checkout, neve
 
 The backend reads `INSPATIO_ROOT` and `R2S2R_ASSET_ROOT` from the station `env` or from the corresponding
 `--piper-*` arguments.
+
+## Collection smoke on 5.1
+
+`r2s2r collect plan` imports the task config before starting the app; on 5.1 it is wrapped so the app is up
+before `pxr` is imported:
+
+```bash
+isaaclab.sh -p tasks/piper_pick_place_basket/compat/collect_plan_5_1.py --headless \
+    --inspatio-root "$INSPATIO_ROOT" --asset-root "$R2S2R_ASSET_ROOT" \
+    --run /path/to/run --task pick_place_basket_workspace --count 1 --seed 0 \
+    --only visual_mode=clean
+```
+
+Then run the patched InSpatio `physics` and `render` stages with the 5.1 launcher, and finalize in an environment
+with `pyarrow`.  A one-episode smoke run completed on `spark` (189 rows, all three cameras, accepted, validated).
+The public ModelScope `lerobot/` directory does not yet contain trajectories, and the StarVLA/pi0.5 environment and
+base weights are still missing; see [docs/inspatio_phase2_data_spike.md](../../../docs/inspatio_phase2_data_spike.md).
 
 ## Interface in one line
 

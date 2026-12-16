@@ -19,6 +19,8 @@ adaptation to Isaac Sim 5.1 / Isaac Lab 2.3.  The upstream checkout stays at its
      collection/expert rollout does).
 3. `prepare_workcell_5_1.py --asset-root <derived workcell>` standardizes camera primitive transform operations in
    the **derived** `robot.usdc` and updates that derived workcell's manifest hash.  Upstream assets are untouched.
+4. `collect_plan_5_1.py` launches the 5.1 app and then calls InSpatio's collection planner, because that planner
+   imports the task config (and therefore `pxr`) before it starts Isaac Sim.
 
 The patch does not change task geometry, physics parameters, success predicates, instructions, or the layout
 distribution.  It is a compatibility port, not a reimplementation.  The semantic quaternion conversion still needs

@@ -190,6 +190,13 @@ in `station_api.md`; the hidden judge uses the task's own `eval_success` rule.
 
 ### Phase 2 - data and pi0.5 at the station (2-4 weeks)
 
+**Data/StarVLA inputs status (2026-12-16):** the public ModelScope `lerobot/` directory does not yet contain
+trajectories (only object packages), so there is no published LeRobot training set to import.  A one-episode smoke
+collection through the 5.1 port succeeded (plan/physics/render/finalize, 189 frames, three cameras, validated); see
+[inspatio_phase2_data_spike.md](inspatio_phase2_data_spike.md).  The StarVLA environment and the 16.6 GB pi0.5 base
+weights are not present on the current hosts; a host-local LIBERO checkpoint was not substituted.  A dedicated
+StarVLA environment, weights and a dataset decision are required before the Phase 2 train/export/evaluate steps.
+
 - `collect_pi05` tool adapter: run the PiPER collection task ported to the shared 5.1 stack (Rich DR / selected
   variant), or import InSpatio's published LeRobot dataset; register the dataset with provenance.
 - `train_starvla` tool adapter: train/export pi0.5 with StarVLA's `piper_dual_qpos_20hz_h30` recipe on the GPU host;
